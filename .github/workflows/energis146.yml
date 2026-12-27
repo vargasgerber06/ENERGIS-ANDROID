@@ -1,0 +1,36 @@
+name: Publicar ENERGIS 12.25.146
+on:
+  push:
+    branches: [publicacion/energis-12.25.146]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validar integridad, certificado y versión
+        run: |
+          set -euo pipefail
+          cat partes/parte-* > ENERGIS.apk
+          echo "4606b95e72171846f69351ca65ce095f93ef1fa713f08f359435ace13431d632  ENERGIS.apk" | sha256sum -c -
+          TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          "$TOOLS/apksigner" verify --print-certs ENERGIS.apk > certificado.txt
+          grep -F 'certificate SHA-256 digest: 696d02438ed9796f37fb2474a21bdc8e7b0d69189d591d2ca0e5e6b8b9b6661b' certificado.txt
+          "$TOOLS/aapt" dump badging ENERGIS.apk > paquete.txt
+          grep -F "package: name='com.example.planeadorrutas' versionCode='180' versionName='12.25.146'" paquete.txt
+          if grep -q '^application-debuggable' paquete.txt; then exit 1; fi
+      - name: Publicar APK con firma de producción
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create v12.25.146 ENERGIS.apk --target fff3eca9f9cff3ef8e52b621ea9a880d45a001ed --title "ENERGIS 12.25.146" --notes "Corrección de los estados de incidencias y check verde, sincronización de equipos, recuperación de pendientes, mapa unificado y acceso a la captura original. Carga OCR básica con verificación de identidad. Instala sobre la versión anterior sin desinstalarla. Compilación de producción con 82 pruebas superadas." --latest
+      - name: Verificar la descarga pública
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors https://github.com/vargasgerber06/ENERGIS-ANDROID/releases/download/v12.25.146/ENERGIS.apk -o descargado.apk
+          echo "4606b95e72171846f69351ca65ce095f93ef1fa713f08f359435ace13431d632  descargado.apk" | sha256sum -c -
