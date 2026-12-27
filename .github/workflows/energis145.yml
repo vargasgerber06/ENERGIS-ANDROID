@@ -1,0 +1,36 @@
+name: Publicar ENERGIS 12.25.145
+on:
+  push:
+    branches: [publicacion/energis-12.25.145]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validar integridad, certificado y versión
+        run: |
+          set -euo pipefail
+          cat partes/parte-* > ENERGIS.apk
+          echo "f0bfce0bf0f28f512ce0cc4ccdb6c7e4c6fbc77351992ef0b40014f61891f75b  ENERGIS.apk" | sha256sum -c -
+          TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          "$TOOLS/apksigner" verify --print-certs ENERGIS.apk > certificado.txt
+          grep -F 'certificate SHA-256 digest: 696d02438ed9796f37fb2474a21bdc8e7b0d69189d591d2ca0e5e6b8b9b6661b' certificado.txt
+          "$TOOLS/aapt" dump badging ENERGIS.apk > paquete.txt
+          grep -F "package: name='com.example.planeadorrutas' versionCode='179' versionName='12.25.145'" paquete.txt
+          if grep -q '^application-debuggable' paquete.txt; then exit 1; fi
+      - name: Publicar APK con firma de producción
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create v12.25.145 ENERGIS.apk --target fff3eca9f9cff3ef8e52b621ea9a880d45a001ed --title "ENERGIS 12.25.145" --notes "Trabajo en equipo en Emergencias y Calidad, historial por suministro, marcadores por incidencia y ajustes del sello fotográfico. Actualización obligatoria para continuar usando ENERGIS. Instala el APK sobre la versión anterior sin desinstalarla." --latest
+      - name: Verificar la descarga pública
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors https://github.com/vargasgerber06/ENERGIS-ANDROID/releases/download/v12.25.145/ENERGIS.apk -o descargado.apk
+          echo "f0bfce0bf0f28f512ce0cc4ccdb6c7e4c6fbc77351992ef0b40014f61891f75b  descargado.apk" | sha256sum -c -
