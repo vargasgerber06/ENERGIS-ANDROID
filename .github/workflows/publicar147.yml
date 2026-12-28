@@ -1,0 +1,36 @@
+name: Publicar ENERGIS 12.25.147
+on:
+  push:
+    branches: [publicacion/energis-12.25.147]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validar integridad, certificado y versión
+        run: |
+          set -euo pipefail
+          cat partes/parte-* > ENERGIS.apk
+          echo "c51ad79edf0a26eb5e650d23a766a4b76fb38b554cee51b4a712087263778f02  ENERGIS.apk" | sha256sum -c -
+          TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          "$TOOLS/apksigner" verify --print-certs ENERGIS.apk > certificado.txt
+          grep -F 'certificate SHA-256 digest: 696d02438ed9796f37fb2474a21bdc8e7b0d69189d591d2ca0e5e6b8b9b6661b' certificado.txt
+          "$TOOLS/aapt" dump badging ENERGIS.apk > paquete.txt
+          grep -F "package: name='com.example.planeadorrutas' versionCode='181' versionName='12.25.147'" paquete.txt
+          if grep -q '^application-debuggable' paquete.txt; then exit 1; fi
+      - name: Publicar APK con firma de producción
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create v12.25.147 ENERGIS.apk --target fff3eca9f9cff3ef8e52b621ea9a880d45a001ed --title "ENERGIS 12.25.147" --notes "Mejoras de importación OCR y revisión de ubicación. Capturas temporales en equipo, informes digitales desde texto externo y exportación Excel de incidencias. Acceso a PDF por libro y catastro desde fichas. Importación de placa de transformador y datos de retiro en Calidad. Instala sobre la versión anterior sin desinstalarla." --latest
+      - name: Verificar la descarga pública
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors https://github.com/vargasgerber06/ENERGIS-ANDROID/releases/download/v12.25.147/ENERGIS.apk -o descargado.apk
+          echo "c51ad79edf0a26eb5e650d23a766a4b76fb38b554cee51b4a712087263778f02  descargado.apk" | sha256sum -c -
